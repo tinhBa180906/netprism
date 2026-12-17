@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { AlertCircle } from "lucide-react";
 import { getFlows, getHealth, getStats } from "./api/client";
+import { AlertsView } from "./components/AlertsView";
+import { ControlsView } from "./components/ControlsView";
 import { FlowDetailDrawer } from "./components/FlowDetailDrawer";
 import { LiveFlowsView } from "./components/LiveFlowsView";
 import { OverviewView } from "./components/OverviewView";
@@ -32,6 +34,7 @@ export function App() {
     reconnectAttempt,
     liveFlows,
     captureStatus,
+    clearLiveBuffer,
     hydrateInitialFlows,
   } = useFlowStream({ onFlowReceived: handleIncomingFlow });
 
@@ -53,6 +56,23 @@ export function App() {
       setIsRefreshing(false);
     }
   }, [hydrateInitialFlows]);
+
+  const refreshHealthAndStats = useCallback(async () => {
+    try {
+      const [healthData, statsData] = await Promise.all([getHealth(), getStats()]);
+      setHealth(healthData);
+      setStats(statsData);
+      setBackendOnline(true);
+    } catch {
+      setBackendOnline(false);
+    }
+  }, []);
+
+  const handleHistoryCleared = useCallback(async () => {
+    clearLiveBuffer();
+    setSelectedFlow(null);
+    await refreshHealthAndStats();
+  }, [clearLiveBuffer, refreshHealthAndStats]);
 
   useEffect(() => {
     void refreshBackendState();
@@ -112,24 +132,21 @@ export function App() {
           )}
 
           {activeView === "alerts" && (
-            <section className="rounded-xl border border-slate-800 bg-slate-900/60 p-6">
-              <h2 className="text-lg font-semibold text-slate-100">Security Alerts History</h2>
-              <p className="mt-1 text-sm text-slate-400">
-                Paginated SQLite alert history ({alertCount} active alerts) will be wired in
-                Task 4.3.
-              </p>
-            </section>
+            <AlertsView
+              stats={stats}
+              liveAlertCount={alertCount}
+              onSelectFlow={setSelectedFlow}
+            />
           )}
 
           {activeView === "controls" && (
-            <section className="rounded-xl border border-slate-800 bg-slate-900/60 p-6">
-              <h2 className="text-lg font-semibold text-slate-100">
-                Capture &amp; Model Controls
-              </h2>
-              <p className="mt-1 text-sm text-slate-400">
-                Replay/Live capture controls and model reload actions will be wired in Task 4.3.
-              </p>
-            </section>
+            <ControlsView
+              health={health}
+              liveCaptureStatus={captureStatus}
+              onCaptureActionComplete={refreshHealthAndStats}
+              onModelsReloaded={refreshHealthAndStats}
+              onHistoryCleared={handleHistoryCleared}
+            />
           )}
         </main>
       </div>
