@@ -14,6 +14,11 @@ import {
 
 const HEARTBEAT_INTERVAL_MS = 25_000;
 
+export interface UseFlowStreamOptions {
+  wsUrlOverride?: string;
+  onFlowReceived?: (flow: FlowPrediction) => void;
+}
+
 export interface FlowStreamState {
   connectionState: WsConnectionState;
   reconnectAttempt: number;
@@ -24,7 +29,9 @@ export interface FlowStreamState {
   hydrateInitialFlows: (flows: FlowPrediction[]) => void;
 }
 
-export function useFlowStream(wsUrlOverride?: string): FlowStreamState {
+export function useFlowStream(options: UseFlowStreamOptions = {}): FlowStreamState {
+  const { wsUrlOverride, onFlowReceived } = options;
+
   const [connectionState, setConnectionState] = useState<WsConnectionState>("connecting");
   const [reconnectAttempt, setReconnectAttempt] = useState<number>(0);
   const [liveFlows, setLiveFlows] = useState<FlowPrediction[]>([]);
@@ -32,6 +39,11 @@ export function useFlowStream(wsUrlOverride?: string): FlowStreamState {
   const [lastMessageAt, setLastMessageAt] = useState<string | null>(null);
 
   const attemptRef = useRef<number>(0);
+  const onFlowRef = useRef<((flow: FlowPrediction) => void) | undefined>(onFlowReceived);
+
+  useEffect(() => {
+    onFlowRef.current = onFlowReceived;
+  }, [onFlowReceived]);
 
   const clearLiveBuffer = useCallback(() => {
     setLiveFlows([]);
@@ -104,6 +116,7 @@ export function useFlowStream(wsUrlOverride?: string): FlowStreamState {
             setLiveFlows((prev) =>
               mergeLiveFlowBuffer(prev, parsed.data, DEFAULT_MAX_FLOW_BUFFER),
             );
+            onFlowRef.current?.(parsed.data);
           }
         } catch {
           // Ignore non-JSON frames safely

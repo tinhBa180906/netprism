@@ -1,10 +1,19 @@
 import { useCallback, useEffect, useState } from "react";
 import { AlertCircle } from "lucide-react";
 import { getFlows, getHealth, getStats } from "./api/client";
+import { FlowDetailDrawer } from "./components/FlowDetailDrawer";
+import { LiveFlowsView } from "./components/LiveFlowsView";
+import { OverviewView } from "./components/OverviewView";
 import { Sidebar } from "./components/Sidebar";
 import { TopHeader } from "./components/TopHeader";
 import { useFlowStream } from "./hooks/useFlowStream";
-import type { DashboardStats, DashboardView, HealthResponse } from "./types/netprism";
+import type {
+  DashboardStats,
+  DashboardView,
+  FlowPrediction,
+  HealthResponse,
+} from "./types/netprism";
+import { mergeStatsWithLiveFlow } from "./utils/telemetry";
 
 export function App() {
   const [activeView, setActiveView] = useState<DashboardView>("overview");
@@ -12,15 +21,19 @@ export function App() {
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [backendOnline, setBackendOnline] = useState<boolean>(false);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
+  const [selectedFlow, setSelectedFlow] = useState<FlowPrediction | null>(null);
+
+  const handleIncomingFlow = useCallback((flow: FlowPrediction) => {
+    setStats((prev) => mergeStatsWithLiveFlow(prev, flow));
+  }, []);
 
   const {
     connectionState,
     reconnectAttempt,
     liveFlows,
     captureStatus,
-    lastMessageAt,
     hydrateInitialFlows,
-  } = useFlowStream();
+  } = useFlowStream({ onFlowReceived: handleIncomingFlow });
 
   const refreshBackendState = useCallback(async () => {
     setIsRefreshing(true);
@@ -28,7 +41,7 @@ export function App() {
       const [healthData, statsData, flowsData] = await Promise.all([
         getHealth(),
         getStats(),
-        getFlows({ limit: 50, offset: 0 }),
+        getFlows({ limit: 100, offset: 0 }),
       ]);
       setHealth(healthData);
       setStats(statsData);
@@ -85,62 +98,43 @@ export function App() {
             </div>
           )}
 
-          <section className="rounded-xl border border-slate-800 bg-slate-900/60 p-6">
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <h2 className="text-lg font-semibold capitalize text-slate-100">
-                  {activeView.replace("_", " ")} Workspace
-                </h2>
-                <p className="mt-1 text-sm text-slate-400">
-                  Dashboard shell hydrated and ready for Phase 4 visualization modules.
-                </p>
-              </div>
-              {lastMessageAt && (
-                <span className="font-mono text-xs text-slate-400">
-                  Last WS event: {lastMessageAt}
-                </span>
-              )}
-            </div>
+          {activeView === "overview" && (
+            <OverviewView
+              stats={stats}
+              liveFlows={liveFlows}
+              onSelectFlow={setSelectedFlow}
+              onNavigateLiveFlows={() => setActiveView("live_flows")}
+            />
+          )}
 
-            <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <div className="rounded-lg border border-slate-800 bg-slate-950/70 p-4">
-                <p className="text-xs text-slate-400">Persisted Flows (SQLite)</p>
-                <p className="mt-1 font-mono text-2xl font-semibold text-slate-100">
-                  {stats?.total_flows ?? 0}
-                </p>
-              </div>
+          {activeView === "live_flows" && (
+            <LiveFlowsView liveFlows={liveFlows} onSelectFlow={setSelectedFlow} />
+          )}
 
-              <div className="rounded-lg border border-slate-800 bg-slate-950/70 p-4">
-                <p className="text-xs text-slate-400">Live Buffer (Max 300)</p>
-                <p className="mt-1 font-mono text-2xl font-semibold text-cyan-300">
-                  {liveFlows.length}
-                </p>
-              </div>
+          {activeView === "alerts" && (
+            <section className="rounded-xl border border-slate-800 bg-slate-900/60 p-6">
+              <h2 className="text-lg font-semibold text-slate-100">Security Alerts History</h2>
+              <p className="mt-1 text-sm text-slate-400">
+                Paginated SQLite alert history ({alertCount} active alerts) will be wired in
+                Task 4.3.
+              </p>
+            </section>
+          )}
 
-              <div className="rounded-lg border border-slate-800 bg-slate-950/70 p-4">
-                <p className="text-xs text-slate-400">Active Alerts</p>
-                <p className="mt-1 font-mono text-2xl font-semibold text-amber-300">
-                  {alertCount}
-                </p>
-              </div>
-
-              <div className="rounded-lg border border-slate-800 bg-slate-950/70 p-4">
-                <p className="text-xs text-slate-400">Loaded AI Models</p>
-                <p className="mt-1 font-mono text-sm font-medium text-emerald-300">
-                  {health
-                    ? Object.keys(health.models.loaded_models).join(", ") || "None"
-                    : "Unavailable"}
-                </p>
-                {health && health.models.missing_models.length > 0 && (
-                  <p className="mt-1 font-mono text-xs text-rose-400">
-                    Missing: {health.models.missing_models.join(", ")}
-                  </p>
-                )}
-              </div>
-            </div>
-          </section>
+          {activeView === "controls" && (
+            <section className="rounded-xl border border-slate-800 bg-slate-900/60 p-6">
+              <h2 className="text-lg font-semibold text-slate-100">
+                Capture &amp; Model Controls
+              </h2>
+              <p className="mt-1 text-sm text-slate-400">
+                Replay/Live capture controls and model reload actions will be wired in Task 4.3.
+              </p>
+            </section>
+          )}
         </main>
       </div>
+
+      <FlowDetailDrawer flow={selectedFlow} onClose={() => setSelectedFlow(null)} />
     </div>
   );
 }
