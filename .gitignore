@@ -1,0 +1,72 @@
+# === Environment & Secrets ===
+.env
+.env.*
+!.env.example
+
+# === Python ===
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+venv/
+.venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# === Node / Vite / Frontend ===
+node_modules/
+dist/
+dist-ssr/
+*.local
+.vite/
+
+# === Windows & OS Artifacts ===
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+*.lnk
+.DS_Store
+
+# === IDEs & Logs ===
+.vscode/
+.idea/
+*.log
+
+# === ML Datasets & Network Captures ===
+data/raw/*
+data/processed/*
+data/sample_pcaps/*
+*.pcap
+*.pcapng
+*.cap
+*.csv
+*.parquet
+*.tsv
+
+# === Model Artifacts & Reports ===
+artifacts/models/*
+artifacts/reports/*
+*.joblib
+*.pkl
+*.pickle
+*.onnx
+*.pt
+*.pth
+*.h5
+
+# === Databases ===
+*.db
+*.sqlite
+*.sqlite3
+*.db-journal
+*.db-wal
+
+# === Preserve Empty Tracked Directories ===
+!**/.gitkeep
