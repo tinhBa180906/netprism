@@ -33,6 +33,9 @@ def test_settings_invalid_capture_mode_raises() -> None:
 
 def test_setup_logging_no_duplicate_handlers() -> None:
     """Verify repeated setup_logging calls do not duplicate stream handlers."""
+    import logging
+
+    logging.getLogger("netpulse").handlers.clear()
     logger1 = setup_logging("INFO")
     initial_count = len(logger1.handlers)
     assert initial_count == 1
