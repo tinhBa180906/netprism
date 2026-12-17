@@ -173,6 +173,11 @@ class MultiModelInferenceService:
 
             bundle = loaders[model_name](bundle_path)
             self._validate_bundle_contract(model_name, bundle)
+            # Avoid joblib thread-pool dispatch overhead on single-flow online inference
+            if "model" in bundle and hasattr(bundle["model"], "n_jobs"):
+                bundle["model"].n_jobs = 1
+            if "pipeline" in bundle and hasattr(bundle["pipeline"][-1], "n_jobs"):
+                bundle["pipeline"][-1].n_jobs = 1
             self._bundles[model_name] = bundle
 
         self.is_ready = len(self._bundles) == len(MODEL_FILENAMES)
